@@ -1,0 +1,38 @@
+<div class="card shadow-sm border-0 mb-3">
+  <div class="card-body py-2 d-flex flex-wrap align-items-center gap-2">
+    <div class="small text-muted me-2">
+      Current filters:
+    </div>
+    <div class="flex-grow-1">
+      {% set status = request.args.get('status') %}
+      {% set ward = request.args.get('ward') %}
+      {% set category = request.args.get('category') %}
+      {% set date_from = request.args.get('date_from') %}
+      {% set date_to = request.args.get('date_to') %}
+      {% if not (status or ward or category or date_from or date_to) %}
+        <span class="badge bg-light text-muted border">None · showing all incidents</span>
+      {% else %}
+        {% if status %}
+          <span class="badge bg-light text-muted border me-1">Status: {{ status|capitalize }}</span>
+        {% endif %}
+        {% if ward %}
+          <span class="badge bg-light text-muted border me-1">Ward: {{ ward }}</span>
+        {% endif %}
+        {% if category %}
+          <span class="badge bg-light text-muted border me-1">Category: {{ category }}</span>
+        {% endif %}
+        {% if date_from or date_to %}
+          <span class="badge bg-light text-muted border me-1">
+            Period:
+            {% if date_from %}{{ date_from }}{% else %}start{% endif %}
+            &ndash;
+            {% if date_to %}{{ date_to }}{% else %}today{% endif %}
+          </span>
+        {% endif %}
+      {% endif %}
+    </div>
+    <div class="small text-muted ms-auto d-none d-md-inline">
+      Synced across Overview, Map, Incident list and Ward analytics.
+    </div>
+  </div>
+</div>

@@ -1,0 +1,125 @@
+{% extends "dashboard/layout.html" %}
+{% block title %}Incident status lookup · Operations Dashboard{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h4 class="mb-0">Incident status lookup</h4>
+    <small class="text-muted">
+      Quickly look up the status of an incident using its reference number (same as citizens use via WhatsApp).
+    </small>
+  </div>
+</div>
+
+<div class="card shadow-sm border-0 mb-3">
+  <div class="card-body">
+    <form class="row g-3 align-items-end" method="get" action="{{ url_for('dashboard.incident_lookup') }}">
+      <div class="col-md-6">
+        <label for="ref" class="form-label small text-muted text-uppercase mb-1">Reference number</label>
+        <input
+          type="text"
+          class="form-control"
+          id="ref"
+          name="ref"
+          placeholder="20260305001 or just 001"
+          value="{{ ref or '' }}"
+        >
+        <div class="form-text">
+          You can paste the full reference (e.g. <code>20260305001</code>) or just the numeric part.
+        </div>
+      </div>
+      <div class="col-md-3">
+        {% if incident %}
+          {% set btn_label = "Search again" %}
+        {% else %}
+          {% set btn_label = "Check status" %}
+        {% endif %}
+        <button type="submit" class="btn btn-primary w-100">
+          <i class="fa-solid fa-magnifying-glass me-1"></i> {{ btn_label }}
+        </button>
+      </div>
+      <div class="col-md-3 text-md-end small text-muted">
+        {% if incident %}
+          Showing status for<br>
+          <span class="fw-semibold">{{ incident.ref }}</span>
+        {% elif ref %}
+          Searched for<br>
+          <span class="fw-semibold">{{ ref }}</span>
+        {% else %}
+          Enter a reference number and search.
+        {% endif %}
+      </div>
+    </form>
+
+    {% if error %}
+      <div class="alert alert-warning small mt-3 mb-0">
+        {{ error }}
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+{% if incident %}
+  <div class="card shadow-sm border-0">
+    <div class="card-body">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <div>
+          <h6 class="card-title mb-0">Incident summary</h6>
+          <small class="text-muted">
+            Preview of the citizen-facing status view in WhatsApp.
+          </small>
+        </div>
+        <div>
+          {% set st = (incident.status or 'unknown')|lower %}
+          <span class="badge
+            {% if st == 'open' %}bg-warning text-dark
+            {% elif st in ['in progress', 'in_progress'] %}bg-info text-dark
+            {% elif st in ['resolved', 'closed'] %}bg-success
+            {% else %}bg-secondary{% endif %}">
+            {{ incident.status or 'Unknown' }}
+          </span>
+        </div>
+      </div>
+
+      <div class="row small mb-3">
+        <div class="col-md-6">
+          <div class="mb-1"><span class="text-muted">Reference:</span> {{ incident.ref }}</div>
+          <div class="mb-1"><span class="text-muted">Created:</span> {{ (incident.created_at|fmt_dt) or '—' }}</div>
+          <div class="mb-1"><span class="text-muted">Last updated:</span> {{ incident.updated_at or '—' }}</div>
+        </div>
+        <div class="col-md-6">
+          <div class="mb-1"><span class="text-muted">Ward:</span> {{ incident.ward or '—' }}</div>
+          <div class="mb-1"><span class="text-muted">Category:</span> {{ incident.category or '—' }}</div>
+          <div class="mb-1"><span class="text-muted">Subcategory:</span> {{ incident.subcategory or '—' }}</div>
+        </div>
+      </div>
+
+      <div class="small mb-3">
+        <div class="text-muted mb-1">Location</div>
+        <p class="mb-0">
+          {{ incident.location_text or 'No location description recorded.' }}
+        </p>
+      </div>
+
+      <div class="small mb-3">
+        <div class="text-muted mb-1">Description</div>
+        <p class="mb-0">{{ incident.description or 'No description recorded.' }}</p>
+      </div>
+
+      <div class="small mb-3">
+        <div class="text-muted mb-1">Reporter</div>
+        <div>{{ incident.full_name or '—' }} ({{ incident.contact_number or 'no contact recorded' }})</div>
+      </div>
+
+      <a href="{{ url_for('dashboard.incident_detail', incident_id=incident.id) }}"
+         class="btn btn-outline-primary btn-sm">
+        Open full incident record
+      </a>
+      <a href="{{ url_for('dashboard.incidents', q=incident.ref) }}"
+         class="btn btn-link btn-sm">
+        View in incidents list
+      </a>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

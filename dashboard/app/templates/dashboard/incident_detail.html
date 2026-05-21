@@ -1,0 +1,54 @@
+{% extends "dashboard/layout.html" %}
+{% block title %}Incident {{ incident.ref }} · Operations Dashboard{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <h4 class="mb-0">Incident {{ incident.ref }}</h4>
+    <small class="text-muted">Detailed operational view of the incident record captured via WhatsApp.</small>
+  </div>
+  <div class="d-flex align-items-center gap-2 flex-wrap">
+    {% set st = (incident.status or 'unknown')|lower %}
+    <span class="badge-status {% if st == 'open' %}badge-status-open{% elif st in ['closed','resolved'] %}badge-status-closed{% elif st == 'in_progress' %}badge-status-progress{% else %}badge-status-neutral{% endif %}">{{ incident.status or 'Unknown' }}</span>
+    <a href="{{ url_for('dashboard.incidents') }}" class="btn btn-sm btn-outline-secondary">← Back to list</a>
+  </div>
+</div>
+
+<div class="card shadow-sm border-0 mb-3">
+  <div class="card-body">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
+      <div>
+        <div class="small text-muted mb-1">Operational control</div>
+        <form method="post" action="{{ url_for('dashboard.update_incident_status', incident_id=incident.id) }}" class="d-flex gap-2 flex-wrap">
+          <select name="status" class="form-select form-select-sm status-select">
+            <option value="open" {% if st == 'open' %}selected{% endif %}>Open</option>
+            <option value="in_progress" {% if st == 'in_progress' %}selected{% endif %}>In progress</option>
+            <option value="closed" {% if st in ['closed','resolved'] %}selected{% endif %}>Closed</option>
+            {% if st in ['closed','resolved'] %}<option value="reopened">Reopen</option>{% endif %}
+          </select>
+          <button class="btn btn-sm btn-primary" type="submit">Update status</button>
+        </form>
+      </div>
+      <div class="small text-muted text-end">
+        <div>Created {{ incident.created_at|fmt_dt }}</div>
+        <div>Last updated {{ (incident.updated_at or incident.created_at)|fmt_dt }}</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-8">
+    <div class="card shadow-sm border-0 mb-3"><div class="card-body"><h6 class="card-title mb-3">Incident summary</h6><div class="row"><div class="col-md-6 small"><div class="mb-1"><span class="text-muted">Ref:</span> {{ incident.ref }}</div><div class="mb-1"><span class="text-muted">Language:</span> {{ incident.language or '—' }}</div><div class="mb-1"><span class="text-muted">From number:</span> {{ incident.from_number or '—' }}</div><div class="mb-1"><span class="text-muted">Ward:</span> {{ incident.ward or '—' }}</div></div><div class="col-md-6 small"><div class="mb-1"><span class="text-muted">Category:</span> {{ incident.category or '—' }}</div><div class="mb-1"><span class="text-muted">Subcategory:</span> {{ incident.subcategory or '—' }}</div><div class="mb-1"><span class="text-muted">Councillor{% if incident.councillors_json and incident.councillors_json|length > 1 %}s{% endif %}:</span>{% if incident.councillors_json %}<ul class="mb-0 ps-3">{% for councillor in incident.councillors_json %}<li>{{ councillor.councillor_name or '—' }}{% if councillor.councillor_phone %} — {{ councillor.councillor_phone }}{% endif %}</li>{% endfor %}</ul>{% else %} {{ incident.councillor_name or '—' }}{% endif %}</div><div class="mb-1"><span class="text-muted">Last update by:</span> {{ incident.last_update_by or '—' }}</div></div></div><hr><div class="small"><div class="text-muted mb-1">Description</div><p class="mb-0">{{ incident.description or 'No description provided.' }}</p></div></div></div>
+    <div class="card shadow-sm border-0 mb-3"><div class="card-body"><h6 class="card-title mb-3">Impact</h6><div class="row small"><div class="col-md-6"><div class="mb-1"><span class="text-muted">Total damage:</span> {{ incident.impact_total_damage or 0 }}</div><div class="mb-1"><span class="text-muted">Partial damage:</span> {{ incident.impact_partial_damage or 0 }}</div><div class="mb-1"><span class="text-muted">Injuries:</span> {{ incident.impact_injuries or 0 }}</div><div class="mb-1"><span class="text-muted">Fatalities:</span> {{ incident.impact_fatalities or 0 }}</div></div><div class="col-md-6"><div class="mb-1"><span class="text-muted">Household scope:</span> {{ incident.impact_household_scope or '—' }}</div><div class="mb-1"><span class="text-muted">Children / elderly / disabled affected:</span> {{ incident.impact_children_elderly_disabled or 0 }}</div><div class="mb-1"><span class="text-muted">Public infrastructure damage:</span> {{ incident.impact_public_infra or 0 }}</div><div class="mb-1"><span class="text-muted">Roads / access:</span> {{ incident.impact_roads_access or '—' }}</div></div></div></div></div>
+    <div class="card shadow-sm border-0"><div class="card-body"><h6 class="card-title mb-3">Location</h6><div class="row small"><div class="col-md-8"><div class="mb-1"><span class="text-muted">Location text:</span> {{ incident.location_text or '—' }}</div></div><div class="col-md-4"><div class="mb-1"><span class="text-muted">Coordinates:</span> {% if incident.location_lat and incident.location_lng %}{{ incident.location_lat }}, {{ incident.location_lng }}{% else %}—{% endif %}</div></div></div>{% if incident.photo_media_id %}<hr><div class="small text-muted mb-2">Attached media</div><div class="incident-media-preview mb-3"><img src="{{ incident.media_inline_url }}" alt="Incident media" loading="lazy" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"><div class="placeholder" style="display:none;"><i class="fa-solid fa-image me-2"></i>Preview unavailable</div></div><a href="{{ incident.media_view_url }}" class="btn btn-sm btn-outline-primary">Open media</a>{% endif %}</div></div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="card shadow-sm border-0 mb-3"><div class="card-body"><h6 class="card-title mb-3">Reporter & contact</h6><div class="small"><div class="mb-1"><span class="text-muted">Full name:</span> {{ incident.full_name or '—' }}</div><div class="mb-1"><span class="text-muted">WhatsApp sender:</span> {{ incident.from_number or '—' }}</div><div class="mb-1"><span class="text-muted">Primary contact:</span> {{ incident.contact_number or '—' }}</div><div class="mb-1"><span class="text-muted">Alternate contact:</span> {{ incident.alt_contact or '—' }}</div><div class="mb-1"><span class="text-muted">Other services contacted:</span> {% if incident.contacted_other_services %}Yes – {{ incident.which_services or 'not specified' }}{% else %}No / not recorded{% endif %}</div></div></div></div>
+    <div class="card shadow-sm border-0 mb-3"><div class="card-body"><h6 class="card-title mb-3">Send WhatsApp message</h6><form method="post" action="{{ url_for('dashboard.send_incident_message', incident_id=incident.id) }}"><div class="mb-2"><label class="form-label small text-muted">Recipient</label><select name="target" class="form-select form-select-sm"><option value="from_number">WhatsApp sender — {{ incident.from_number or 'not available' }}</option>{% if incident.contact_number and incident.contact_number != incident.from_number %}<option value="contact_number">Primary contact — {{ incident.contact_number }}</option>{% endif %}</select></div><div class="mb-2"><label class="form-label small text-muted">Message</label><textarea name="message" class="form-control form-control-sm" rows="4" maxlength="1000" required>Your report has been received and will be reviewed. Please keep your reference number safe.</textarea></div><button class="btn btn-sm btn-primary" type="submit">Send message</button><div class="form-text small">Uses the configured WhatsApp Business number. Meta may reject free-form messages outside the allowed customer-service window.</div></form></div></div>
+    <div class="card shadow-sm border-0 mb-3"><div class="card-body"><h6 class="card-title mb-3">Follow-ups</h6>{% if followups %}<div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Due at</th><th>Status</th><th>Contact</th><th></th></tr></thead><tbody>{% for f in followups %}<tr><td class="small text-muted">{{ f.due_at|fmt_dt or '—' }}</td><td class="small"><span class="badge-status {% set fst=(f.status or '')|lower %}{% if fst in ['completed','closed'] %}badge-status-closed{% elif fst == 'in_progress' %}badge-status-progress{% elif fst in ['pending','open','sent','dispatching'] %}badge-status-open{% else %}badge-status-neutral{% endif %}">{{ f.status or 'Unknown' }}</span></td><td class="small">{{ f.from_number or f.to_number or '—' }}</td><td><form method="post" action="{{ url_for('dashboard.update_followup_status', followup_id=f.id) }}" class="d-flex gap-1"><select name="status" class="form-select form-select-sm"><option value="pending">Pending</option><option value="sent">Sent</option><option value="completed">Completed</option><option value="no_response">No response</option><option value="cancelled">Cancelled</option></select><button class="btn btn-sm btn-outline-primary">Save</button></form></td></tr>{% endfor %}</tbody></table></div>{% else %}<p class="small text-muted mb-0">No follow-ups recorded for this incident.</p>{% endif %}</div></div>
+    <div class="card shadow-sm border-0"><div class="card-body"><h6 class="card-title mb-3">Citizen feedback</h6>{% if feedback %}<div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Rating</th><th>Helped?</th><th>Nearby supported</th><th>Households</th></tr></thead><tbody>{% for fb in feedback %}<tr><td class="small">{{ fb.rating or '—' }}</td><td class="small">{{ fb.helped or '—' }}</td><td class="small">{{ fb.nearby_supported or '—' }}</td><td class="small">{{ fb.household_supported_count or 0 }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<p class="small text-muted mb-0">No feedback has been recorded for this incident yet.</p>{% endif %}</div></div>
+  </div>
+</div>
+{% endblock %}

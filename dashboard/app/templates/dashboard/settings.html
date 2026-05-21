@@ -1,0 +1,77 @@
+{% extends "dashboard/layout.html" %}
+{% block title %}Settings · Operations Dashboard{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h4 class="mb-0">Settings</h4>
+    <small class="text-muted">Operational controls for the selected bot. Use these settings to manage follow-up timing, bot availability, and safe defaults for incident records.</small>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card shadow-sm border-0">
+      <div class="card-body">
+        <form method="post" class="settings-form">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label">Follow-up delay (hours)</label>
+              <input type="number" name="followup_hours" class="form-control" min="1" step="1" value="{{ settings.followup_hours }}">
+              <div class="form-text small">Sets how long the bot waits before sending a follow-up message for the selected bot.</div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Bot status</label>
+              <select name="bot_status" class="form-select">
+                <option value="online" {% if settings.bot_status == 'online' %}selected{% endif %}>Online</option>
+                <option value="maintenance" {% if settings.bot_status == 'maintenance' %}selected{% endif %}>Maintenance</option>
+                <option value="disabled" {% if settings.bot_status == 'disabled' %}selected{% endif %}>Disabled</option>
+              </select>
+              <div class="form-text small">Controls whether the selected bot is available to citizens.</div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Maximum supported households included in averages</label>
+              <input type="number" name="feedback_household_cap" class="form-control" min="1" max="5000" step="1" value="{{ operational_settings.feedback_household_cap }}">
+              <div class="form-text small">Feedback responses above this cap are kept in the raw data but excluded from average calculations.</div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Maximum people helped accepted from the bot</label>
+              <input type="number" name="max_people_helped_per_incident" class="form-control" min="1" max="5000" step="1" value="{{ operational_settings.max_people_helped_per_incident }}">
+              <div class="form-text small">Helps protect dashboard metrics from unrealistic outlier values captured in the field.</div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Default incident status</label>
+              <select name="default_incident_status" class="form-select">
+                <option value="open" {% if operational_settings.default_incident_status == 'open' %}selected{% endif %}>Open</option>
+                <option value="in_progress" {% if operational_settings.default_incident_status == 'in_progress' %}selected{% endif %}>In progress</option>
+                <option value="closed" {% if operational_settings.default_incident_status == 'closed' %}selected{% endif %}>Closed</option>
+              </select>
+              <div class="form-text small">Used when the chatbot or dashboard needs a safe default status for a new incident.</div>
+            </div>
+          </div>
+          <div class="mt-4 text-end"><button class="btn btn-primary" type="submit"><i class="fa-solid fa-floppy-disk me-1"></i>Save settings</button></div>
+        </form>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card shadow-sm border-0 mb-3">
+      <div class="card-body">
+        <h6 class="card-title mb-2">What this page controls</h6>
+        <ul class="small text-muted mb-0 ps-3">
+          <li>When follow-up messages are sent</li>
+          <li>Whether the selected bot is online, under maintenance, or disabled</li>
+          <li>Outlier protection for citizen-reported support metrics</li>
+          <li>Default operational status for new incidents</li>
+        </ul>
+      </div>
+    </div>
+    <div class="card shadow-sm border-0">
+      <div class="card-body">
+        <h6 class="card-title mb-2">Access and operator notes</h6>
+        <p class="small text-muted mb-0">User access is managed separately from these settings.</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

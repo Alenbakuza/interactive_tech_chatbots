@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>{% block title %}Disaster Disaster Bot<br>Dashboard{% endblock %}</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" href="{{ url_for('static', filename='img/favicon.svg') }}" type="image/svg+xml">
+    <link rel="alternate icon" href="{{ url_for('static', filename='img/favicon-32.png') }}" type="image/png">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/favicon-180.png') }}">
+
+
+    <script>
+      (function () {
+        try {
+          if (window.localStorage && localStorage.getItem("db_theme") === "dark") {
+            document.documentElement.classList.add("theme-dark");
+            document.documentElement.style.backgroundColor = "#020617";
+          }
+        } catch (e) {}
+      })();
+    </script>
+
+    
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+    >
+    
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"
+    >
+    
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+
+    {% block head_extra %}{% endblock %}
+  </head>
+  <body>
+    <script>
+      (function () {
+        if (document.documentElement.classList.contains("theme-dark")) {
+          document.body.classList.add("theme-dark");
+          document.body.style.backgroundColor = "#020617";
+        }
+      })();
+    </script>
+    <div class="d-flex" id="wrapper">
+      
+      <nav id="sidebar" class="bg-dark text-white d-flex flex-column">
+        <div class="sidebar-header px-3 py-3 border-bottom border-secondary">
+          <div class="d-flex align-items-center justify-content-between">
+            <div class="d-flex align-items-center">
+              <span class="rounded-circle bg-primary me-2 d-inline-flex align-items-center justify-content-center logo-circle shadow-sm border border-white border-opacity-10">
+                <i class="fa-solid fa-shield-halved"></i>
+              </span>
+              <div>
+                <h6 class="mb-0 fw-semibold">
+                  Disaster Disaster Bot<br>Dashboard
+                </h6>
+                <small class="text-white-50">
+                  eThekwini Municipality
+                </small>
+              </div>
+            </div>
+            {% if app_env %}
+              <span class="badge bg-secondary text-uppercase ms-2 env-badge">
+                {{ app_env }}
+              </span>
+            {% endif %}
+          </div>
+        </div>
+
+        <ul class="nav nav-pills flex-column mb-auto px-2 pt-3">
+          <li class="nav-item">
+            <a href="{{ url_for('dashboard.overview') }}"
+               class="nav-link d-flex align-items-center {% if request.endpoint == 'dashboard.overview' %}active{% else %}text-white-50{% endif %}">
+              <i class="fa-solid fa-gauge-high me-2"></i>
+              <span>Overview</span>
+            </a>
+          </li>
+          <li>
+            <a href="{{ url_for('dashboard.executive_summary') }}"
+               class="nav-link d-flex align-items-center {% if request.endpoint == 'dashboard.executive_summary' %}active{% else %}text-white-50{% endif %}">
+              <i class="fa-solid fa-file-lines me-2"></i>
+              <span>Executive summary</span>
+            </a>
+          </li>
+
+
+          <li class="mt-2 text-uppercase small text-white-50 px-2">
+            Incidents
+          </li>
+          <li>
+            <a href="{{ url_for('dashboard.incidents') }}"
+               class="nav-link d-flex align-items-center {% if request.endpoint in ['dashboard.incidents', 'dashboard.incident_detail'] %}active{% else %}text-white-50{% endif %}">
+              <i class="fa-solid fa-triangle-exclamation me-2"></i>
+              <span>Incident list</span>
+            </a>
+          </li>
+          <li>
+            <a href="{{ url_for('dashboard.incident_map') }}"
+               class="nav-link d-flex align-items-center {% if request.endpoint == 'dashboard.incident_map' %}active{% else %}text-white-50{% endif %}">
+              <i class="fa-solid fa-map-location-dot me-2"></i>
+              <span>Map view</span>
+            </a>
+          </li>
+          <li>
+            <a href="{{ url_for('dashboard.wards_analytics') }}"
+               class="nav-link d-flex align-items-center {% if request.endpoint == 'dashboard.wards_analytics' %}active{% else %}text-white-50{% endif %}">
+              <i class="fa-solid fa-layer-group me-2"></i>
+              <span>Wards & hotspots</span>
+            </a>
+          </li>
+
+          <li class="mt-2 text-uppercase small text-white-50 px-2">
+            Bot performance
+          </li>
+          <li>
+            <a href="{{ url_for('dashboard.bot_analytics') }}"
+               class="nav-link d-flex align-items-center {% if request.endpoint == 'dashboard.bot_analytics' %}active{% else %}text-white-50{% endif %}">
+              <i class="fa-solid fa-chart-line me-2"></i>
+              <span>Bot analytics</span>
+            </a>
+          </li>
+          <li>
+            <a href="{{ url_for('dashboard.feedback') }}"
+               class="nav-link d-flex align-items-center {% if request.endpoint == 'dashboard.feedback' %}active{% else %}text-white-50{% endif %}">
+              <i class="fa-solid fa-face-smile me-2"></i>
+              <span>Citizen feedback</span>
+            </a>
+          </li>
+          <li>
+            <a href="{{ url_for('dashboard.followups') }}"
+               class="nav-link d-flex align-items-center {% if request.endpoint == 'dashboard.followups' %}active{% else %}text-white-50{% endif %}">
+              <i class="fa-solid fa-clipboard-check me-2"></i>
+              <span>Follow-ups</span>
+            </a>
+          </li>
+
+          <li class="mt-2 text-uppercase small text-white-50 px-2">
+            Tools
+          </li>
+          <li>
+            <a href="{{ url_for('dashboard.media') }}"
+               class="nav-link d-flex align-items-center {% if request.endpoint in ['dashboard.media', 'dashboard.incident_media'] %}active{% else %}text-white-50{% endif %}">
+              <i class="fa-solid fa-images me-2"></i>
+              <span>Media</span>
+            </a>
+          </li>
+          {% if sql_explorer_enabled and user is defined and user.role == 'admin' %}
+          <li>
+            <a href="{{ url_for('dashboard.sql_explorer') }}"
+               class="nav-link d-flex align-items-center {% if request.endpoint == 'dashboard.sql_explorer' %}active{% else %}text-white-50{% endif %}">
+              <i class="fa-solid fa-database me-2"></i>
+              <span>SQL explorer</span>
+            </a>
+          </li>
+          {% endif %}
+
+          {% if user is defined and user.role in ['admin', 'manager'] %}
+          <li class="mt-2 text-uppercase small text-white-50 px-2">
+            Administration
+          </li>
+          <li>
+            <a href="{{ url_for('dashboard.settings_page') }}"
+               class="nav-link d-flex align-items-center {% if request.endpoint == 'dashboard.settings_page' %}active{% else %}text-white-50{% endif %}">
+              <i class="fa-solid fa-sliders me-2"></i>
+              <span>Settings</span>
+            </a>
+          </li>
+          {% endif %}
+        </ul>
+
+        <div class="px-3 pb-3 mt-auto small text-white-50 border-top border-secondary">
+          <div class="d-flex align-items-center justify-content-between mb-1">
+            <span>Theme</span>
+            <button
+              type="button"
+              class="btn btn-sm btn-outline-light d-inline-flex align-items-center theme-toggle-btn"
+              data-bs-toggle="button"
+            >
+              <i class="fa-solid fa-moon me-1 theme-icon-dark"></i>
+              <i class="fa-solid fa-sun me-1 theme-icon-light d-none"></i>
+              <span class="theme-label">Dark</span>
+            </button>
+          </div>
+          <div>
+            <small>&copy; {{ now().year }} — Disaster Bot</small>
+          </div>
+        </div>
+      </nav>
+
+      
+      <div id="content" class="flex-grow-1 d-flex flex-column">
+        
+        <nav class="navbar navbar-expand navbar-pure-white shadow-sm px-3">
+          <div class="d-flex align-items-center flex-grow-1">
+            {% if bots is defined and bots %}
+              <form method="get" class="d-flex align-items-center me-3 small">
+                
+                {% for k, v in request.args.items() if k != 'bot' %}
+                  <input type="hidden" name="{{ k }}" value="{{ v }}">
+                {% endfor %}
+                <label for="bot-select" class="me-2 text-muted">Bot</label>
+                <select
+                  id="bot-select"
+                  name="bot"
+                  class="form-select form-select-sm bot-select"
+                  onchange="this.form.submit()"
+                >
+                  {% for b in bots %}
+                    <option value="{{ b.key }}" {% if b.key == selected_bot %}selected{% endif %}>
+                      {{ b.name }}
+                    </option>
+                  {% endfor %}
+                </select>
+              </form>
+            {% endif %}
+          </div>
+
+          <div class="d-flex align-items-center gap-3">
+            {% if user is defined %}
+              <div class="text-end small me-2">
+                <div class="fw-semibold">{{ user.username }}</div>
+                <div class="text-muted text-capitalize">{{ user.role }}</div>
+              </div>
+              <div class="avatar-circle d-inline-flex align-items-center justify-content-center">
+                <span>{{ user.username[:2] | upper }}</span>
+              </div>
+              <a href="{{ url_for('dashboard.logout') }}" class="btn btn-sm btn-outline-secondary ms-2">
+                <i class="fa-solid fa-arrow-right-from-bracket me-1"></i>
+                Logout
+              </a>
+            {% else %}
+              <a href="{{ url_for('dashboard.login') }}" class="btn btn-sm btn-outline-primary">
+                <i class="fa-solid fa-right-to-bracket me-1"></i>
+                Sign in
+              </a>
+            {% endif %}
+          </div>
+        </nav>
+
+        
+        <div class="container-fluid px-3 py-2">
+          {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+              <div class="mt-2">
+                {% for category, message in messages %}
+                  <div class="alert alert-{{ category }} alert-dismissible fade show mb-2" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                  </div>
+                {% endfor %}
+              </div>
+            {% endif %}
+          {% endwith %}
+        </div>
+
+        
+        <main class="container-fluid px-3 pb-4 flex-grow-1" {% if live_view %}data-live-view="{{ live_view }}" data-live-signature="{{ (live_state or {}).get('signature', '') }}"{% endif %}>
+          {% set ep = request.endpoint or '' %}
+          {% if ep in ['dashboard.overview'] %}
+            <form method="get" class="card shadow-sm border-0 mb-3">
+              <div class="card-body py-2">
+                <div class="row g-2 align-items-end">
+                  <div class="col-md-2 col-sm-4">
+                    <label class="form-label form-label-sm mb-0">Status</label>
+                    <select name="status" class="form-select form-select-sm">
+                      <option value="">All</option>
+                      <option value="open" {% if request.args.get('status') == 'open' %}selected{% endif %}>Open</option>
+                      <option value="closed" {% if request.args.get('status') in ['closed','resolved'] %}selected{% endif %}>Closed / resolved</option>
+                    </select>
+                  </div>
+                  <div class="col-md-2 col-sm-4">
+                    <label class="form-label form-label-sm mb-0">Ward</label>
+                    <input
+                      type="text"
+                      name="ward"
+                      class="form-control form-control-sm"
+                      value="{{ request.args.get('ward', '') }}"
+                      placeholder="e.g. 35">
+                  </div>
+                  <div class="col-md-3 col-sm-6">
+                    <label class="form-label form-label-sm mb-0">Category</label>
+                    <input
+                      type="text"
+                      name="category"
+                      class="form-control form-control-sm"
+                      value="{{ request.args.get('category', '') }}"
+                      placeholder="Type to filter categories">
+                  </div>
+                  <div class="col-md-2 col-sm-4">
+                    <label class="form-label form-label-sm mb-0">From</label>
+                    <input
+                      type="date"
+                      name="date_from"
+                      class="form-control form-control-sm"
+                      value="{{ request.args.get('date_from', '') }}">
+                  </div>
+                  <div class="col-md-2 col-sm-4">
+                    <label class="form-label form-label-sm mb-0">To</label>
+                    <input
+                      type="date"
+                      name="date_to"
+                      class="form-control form-control-sm"
+                      value="{{ request.args.get('date_to', '') }}">
+                  </div>
+                  <div class="col-md-1 col-sm-4 d-flex gap-2 justify-content-end">
+                    {% if request.args.get('bot') %}
+                      <input type="hidden" name="bot" value="{{ request.args.get('bot') }}">
+                    {% elif selected_bot %}
+                      <input type="hidden" name="bot" value="{{ selected_bot }}">
+                    {% endif %}
+                    <button type="submit" class="btn btn-sm btn-primary">
+                      <i class="fa-solid fa-filter me-1"></i> Apply
+                    </button>
+                    <a
+                      href="{{ request.path }}{% if request.args.get('bot') or selected_bot %}?bot={{ request.args.get('bot', selected_bot) }}{% endif %}"
+                      class="btn btn-sm btn-outline-secondary"
+                    >
+                      Reset
+                    </a>
+                  </div>
+                </div>
+              </div>
+            </form>
+          {% endif %}
+          {% block content %}{% endblock %}
+        </main>
+      </div>
+    </div>
+
+    
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+      (function () {
+        function setTheme(isDark) {
+          document.documentElement.classList.toggle("theme-dark", isDark);
+          document.body.classList.toggle("theme-dark", isDark);
+          document.documentElement.style.backgroundColor = isDark ? "#020617" : "#f5f6fa";
+          document.body.style.backgroundColor = isDark ? "#020617" : "#f5f6fa";
+        }
+
+        function syncButtonState(btn) {
+          var isDark = document.documentElement.classList.contains("theme-dark") || document.body.classList.contains("theme-dark");
+          var iconDark = btn.querySelector(".theme-icon-dark");
+          var iconLight = btn.querySelector(".theme-icon-light");
+          var label = btn.querySelector(".theme-label");
+          if (isDark) {
+            iconDark.classList.add("d-none");
+            iconLight.classList.remove("d-none");
+            label.textContent = "Light";
+          } else {
+            iconDark.classList.remove("d-none");
+            iconLight.classList.add("d-none");
+            label.textContent = "Dark";
+          }
+        }
+
+        function initLiveStatePolling() {
+          var liveRoot = document.querySelector("main[data-live-view]");
+          if (!liveRoot) {
+            return;
+          }
+          var liveView = liveRoot.getAttribute("data-live-view");
+          var currentSignature = liveRoot.getAttribute("data-live-signature") || "";
+          var requestInFlight = false;
+
+          function userIsEditing() {
+            var active = document.activeElement;
+            return !!(active && ["INPUT", "SELECT", "TEXTAREA"].indexOf(active.tagName) >= 0);
+          }
+
+          function checkLiveState() {
+            if (!liveView || document.hidden || userIsEditing() || requestInFlight) {
+              return;
+            }
+            requestInFlight = true;
+            var url = new URL("{{ url_for('dashboard.live_state') }}", window.location.origin);
+            url.search = window.location.search;
+            url.searchParams.set("view", liveView);
+            fetch(url.toString(), {
+              headers: {"X-Requested-With": "XMLHttpRequest"},
+              credentials: "same-origin",
+              cache: "no-store"
+            }).then(function (resp) {
+              if (!resp.ok) {
+                throw new Error("live-state-failed");
+              }
+              return resp.json();
+            }).then(function (payload) {
+              if (!payload || !payload.signature) {
+                return;
+              }
+              if (currentSignature && payload.signature !== currentSignature) {
+                window.location.reload();
+                return;
+              }
+              currentSignature = payload.signature;
+              liveRoot.setAttribute("data-live-signature", currentSignature);
+            }).catch(function () {}).finally(function () {
+              requestInFlight = false;
+            });
+          }
+
+          window.setTimeout(checkLiveState, 2500);
+          window.setInterval(checkLiveState, 5000);
+          document.addEventListener("visibilitychange", function () {
+            if (!document.hidden) {
+              checkLiveState();
+            }
+          });
+          window.addEventListener("focus", checkLiveState);
+          window.addEventListener("pageshow", checkLiveState);
+        }
+
+        document.addEventListener("DOMContentLoaded", function () {
+          try {
+            setTheme(localStorage.getItem("db_theme") === "dark");
+          } catch (e) {
+            setTheme(document.documentElement.classList.contains("theme-dark"));
+          }
+
+          if (window.bootstrap && typeof bootstrap.Tooltip === "function") {
+            var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+            tooltipTriggerList.forEach(function (tooltipTriggerEl) {
+              new bootstrap.Tooltip(tooltipTriggerEl);
+            });
+          }
+
+          if (window.applyChartTheme) {
+            try {
+              window.applyChartTheme();
+            } catch (e) {}
+          }
+
+          var btn = document.querySelector(".theme-toggle-btn");
+          if (btn) {
+            syncButtonState(btn);
+            btn.addEventListener("click", function () {
+              var isDark = !(document.documentElement.classList.contains("theme-dark") || document.body.classList.contains("theme-dark"));
+              setTheme(isDark);
+              try {
+                localStorage.setItem("db_theme", isDark ? "dark" : "light");
+              } catch (e) {}
+              syncButtonState(btn);
+              if (window.applyChartTheme) {
+                try {
+                  window.applyChartTheme();
+                } catch (e) {}
+              }
+            });
+          }
+
+          initLiveStatePolling();
+        });
+      })();
+    </script>
+
+    {% block body_extra %}{% endblock %}
+  </body>
+</html>

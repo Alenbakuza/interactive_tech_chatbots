@@ -1,0 +1,155 @@
+{% extends "dashboard/layout.html" %}
+{% block title %}Incident map · Operations Dashboard{% endblock %}
+
+{% block head_extra %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+<style>
+  .map-fullscreen { position: fixed !important; inset: 0; z-index: 1040; margin: 0 !important; border-radius: 0 !important; }
+  .map-fullscreen #map { height: 100vh !important; min-height: 100vh !important; }
+  #mapPageExitFullscreen { z-index: 1050; }
+  .leaflet-container { background: var(--bg-card); }
+  .leaflet-tile { image-rendering: auto; }
+  .leaflet-pane img, .leaflet-tile-container img, .leaflet-container img.leaflet-tile { outline: 1px solid transparent; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h4 class="mb-0">Incident map</h4>
+    <small class="text-muted">Geospatial view of incidents with recorded coordinates. Use filters to narrow the operational picture.</small>
+  </div>
+  <div class="d-flex align-items-center small text-muted gap-3 flex-wrap justify-content-end">
+    <div>Showing <strong>{{ incidents|length }}</strong> record{{ incidents|length != 1 and 's' or '' }} with coordinates.</div>
+    <div class="d-none d-md-flex align-items-center"><span class="me-2">Basemap:</span><select id="basemapSelect" class="form-select form-select-sm"><option value="osm">Standard</option><option value="dark">Dark</option><option value="light">Light</option><option value="voyager">Voyager</option><option value="terrain">Terrain</option><option value="satellite">Satellite</option></select></div>
+    <button type="button" id="mapPageFullscreenToggle" class="btn btn-sm btn-outline-secondary ms-1"><i class="fa-solid fa-expand me-1"></i>Full screen</button>
+  </div>
+</div>
+
+<form method="get" class="card shadow-sm border-0 mb-3">
+  <div class="card-body">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-2"><label for="status" class="form-label small mb-1">Status</label><select class="form-select form-select-sm" id="status" name="status"><option value="">All statuses</option><option value="open" {% if request.args.get('status') == 'open' %}selected{% endif %}>Open</option><option value="in_progress" {% if request.args.get('status') == 'in_progress' %}selected{% endif %}>In progress</option><option value="closed" {% if request.args.get('status') in ['closed','resolved'] %}selected{% endif %}>Closed / resolved</option></select></div>
+      <div class="col-md-2"><label for="ward" class="form-label small mb-1">Ward</label><select class="form-select form-select-sm" id="ward" name="ward"><option value="">All wards</option>{% for w in wards %}<option value="{{ w }}" {% if request.args.get('ward') == w %}selected{% endif %}>{{ w }}</option>{% endfor %}</select></div>
+      <div class="col-md-3"><label for="category" class="form-label small mb-1">Category</label><select class="form-select form-select-sm" id="category" name="category"><option value="">All categories</option>{% for c in categories %}<option value="{{ c }}" {% if request.args.get('category') == c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></div>
+      <div class="col-md-2"><label for="date_from" class="form-label small mb-1">From</label><input type="date" class="form-control form-control-sm" id="date_from" name="date_from" value="{{ request.args.get('date_from', '') }}"></div>
+      <div class="col-md-2"><label for="date_to" class="form-label small mb-1">To</label><input type="date" class="form-control form-control-sm" id="date_to" name="date_to" value="{{ request.args.get('date_to', '') }}"></div>
+      <div class="col-md-1 d-flex justify-content-end gap-2"><button type="submit" class="btn btn-sm btn-primary w-100"><i class="fa-solid fa-filter me-1"></i>Apply</button></div>
+    </div>
+    <div class="mt-2 small text-muted">Filters are shared with the Overview and Incidents views.</div>
+  </div>
+</form>
+
+{% include "dashboard/filter_bar.html" %}
+
+<div class="row g-3">
+  <div class="col-lg-9">
+    <div class="card shadow-sm border-0" id="mapPageCard">
+      <div class="card-body p-0 position-relative">
+        <button type="button" id="mapPageExitFullscreen" class="btn btn-sm btn-dark position-absolute end-0 top-0 m-2 d-none"><i class="fa-solid fa-compress me-1"></i> Exit full screen</button>
+        <div id="map" style="height: calc(100vh - 220px); min-height: 480px;"></div>
+      </div>
+      <div class="card-footer bg-dark border-top small"><div class="d-flex flex-wrap align-items-center gap-2"><div class="me-2 text-muted">Timeline:</div><button type="button" id="mapTimelinePlayBtn" class="btn btn-sm btn-outline-light"><i class="fa-solid fa-play"></i></button><input type="range" id="mapTimelineRange" class="form-range flex-grow-1" min="0" max="0" step="1" value="0" style="max-width: 260px;"><div id="mapTimelineLabel" class="text-muted ms-2">All incidents</div></div></div>
+    </div>
+  </div>
+  <div class="col-lg-3">
+    <div class="card shadow-sm border-0 mb-3"><div class="card-body"><h6 class="card-title mb-2">By status</h6><ul class="list-unstyled small mb-0"><li><span class="badge bg-danger me-1">&nbsp;</span>Open incidents</li><li><span class="badge bg-warning text-dark me-1">&nbsp;</span>In-progress incidents</li><li><span class="badge bg-success me-1">&nbsp;</span>Closed incidents</li><li><span class="badge bg-primary me-1">&nbsp;</span>Other statuses</li></ul></div></div>
+    <div class="card shadow-sm border-0"><div class="card-body"><h6 class="card-title mb-2">Recent incidents</h6><div class="small text-muted mb-2">Most recent 10 incidents with coordinates.</div><div class="list-group list-group-flush small">{% for inc in incidents[:10] %}<a href="{{ url_for('dashboard.incident_detail', incident_id=inc.id) }}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-start"><div><div class="fw-semibold">{{ inc.ref or 'No ref' }}</div><div class="text-muted">{{ inc.category or 'Uncategorised' }}{% if inc.subcategory %} · {{ inc.subcategory }}{% endif %}</div><div class="text-muted">{{ inc.ward and ('Ward ' ~ inc.ward) or '' }}</div></div><small class="text-muted ms-2">{{ inc.created_at|fmt_dt }}</small></a>{% else %}<div class="text-muted small">No incidents found.</div>{% endfor %}</div></div></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block body_extra %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+function toggleFullscreen(containerId, mapInstance) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  container.classList.toggle("map-fullscreen");
+  document.body.classList.toggle("overflow-hidden");
+  if (mapInstance) setTimeout(() => mapInstance.invalidateSize(), 200);
+}
+(function () {
+  const incidents = {{ incidents | tojson }};
+  const incidentBaseUrl = {{ url_for('dashboard.incident_detail', incident_id=0) | tojson }};
+  const baseLayers = {
+    osm: L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap" }),
+    dark: L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap, &copy; CARTO" }),
+    light: L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap, &copy; CARTO" }),
+    voyager: L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap, &copy; CARTO" }),
+    terrain: L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", { maxZoom: 17, attribution: "Map data: &copy; OpenStreetMap contributors, SRTM | Map style: &copy; OpenTopoMap (CC-BY-SA)" }),
+    satellite: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Tiles &copy; Esri" })
+  };
+  const map = L.map("map", { zoomControl: true, preferCanvas: true });
+  baseLayers.osm.addTo(map);
+  L.control.layers({Standard:baseLayers.osm,Dark:baseLayers.dark,Light:baseLayers.light,Voyager:baseLayers.voyager,Terrain:baseLayers.terrain,Satellite:baseLayers.satellite}, {}, { position: "topright" }).addTo(map);
+  const markers = [];
+  const timelineBuckets = {};
+  const duplicateCounts = {};
+  function offsetLatLng(lat, lng) {
+    const key = lat.toFixed(6) + ',' + lng.toFixed(6);
+    const index = duplicateCounts[key] || 0;
+    duplicateCounts[key] = index + 1;
+    if (index === 0) return [lat, lng];
+    const angle = (index * 40) * (Math.PI / 180);
+    const distance = 0.00018 * Math.ceil(index / 6);
+    return [lat + Math.sin(angle) * distance, lng + Math.cos(angle) * distance];
+  }
+  incidents.forEach((inc) => {
+    if (inc.location_lat == null || inc.location_lng == null) return;
+    const status = (inc.status || "").toLowerCase();
+    let color = "#2563eb";
+    if (status === "open") color = "#dc2626"; else if (status === "closed") color = "#16a34a"; else if (status === "in_progress") color = "#f59e0b";
+    const point = offsetLatLng(Number(inc.location_lat), Number(inc.location_lng));
+    const marker = L.circleMarker(point, { radius: 7, weight: 2, color, fillColor: color, fillOpacity: 0.9 });
+    const popupParts = [`<strong>${inc.ref || 'No ref'}</strong>`, `<span class="text-muted small">${inc.category || 'Uncategorised'}${inc.subcategory ? ' · ' + inc.subcategory : ''}</span>`];
+    if (inc.ward) popupParts.push(`Ward ${inc.ward}`);
+    if (inc.location_text) popupParts.push(inc.location_text);
+    if (inc.created_at) popupParts.push(`<span class="text-muted small">${inc.created_at}</span>`);
+    popupParts.push(`<a href="${incidentBaseUrl.replace(/0$/, String(inc.id))}" class="small text-decoration-none">View incident</a>`);
+    marker.bindPopup(`<div style="min-width:220px;">${popupParts.join('<br/>')}</div>`);
+    markers.push({ marker, created_at: String(inc.created_at || '').slice(0, 10) || 'Unknown date' });
+    const bucketKey = String(inc.created_at || '').slice(0, 10) || 'Unknown date';
+    timelineBuckets[bucketKey] = timelineBuckets[bucketKey] || [];
+    timelineBuckets[bucketKey].push(marker);
+  });
+  const markerGroup = L.featureGroup(markers.map(x => x.marker));
+  if (markers.length) { markerGroup.addTo(map); map.fitBounds(markerGroup.getBounds().pad(0.2)); } else { map.setView([{{ center_lat }}, {{ center_lng }}], 11); }
+  const dates = Object.keys(timelineBuckets).sort();
+  const range = document.getElementById('mapTimelineRange');
+  const label = document.getElementById('mapTimelineLabel');
+  const playBtn = document.getElementById('mapTimelinePlayBtn');
+  let playTimer = null;
+  function renderBucket(idx) {
+    markers.forEach(({ marker }) => { if (map.hasLayer(marker)) map.removeLayer(marker); });
+    if (!dates.length) {
+      markers.forEach(({ marker }) => marker.addTo(map));
+      if (label) label.textContent = 'All incidents';
+      return;
+    }
+    const safeIdx = Math.max(0, Math.min(idx, dates.length - 1));
+    const activeDates = dates.slice(0, safeIdx + 1);
+    activeDates.forEach((key) => (timelineBuckets[key] || []).forEach(m => m.addTo(map)));
+    if (label) label.textContent = activeDates[activeDates.length - 1] + ' · cumulative';
+  }
+  if (range) {
+    range.max = Math.max(0, dates.length - 1);
+    range.value = dates.length ? String(dates.length - 1) : '0';
+    renderBucket(dates.length ? dates.length - 1 : 0);
+    range.addEventListener('input', () => renderBucket(Number(range.value || 0)));
+  }
+  if (playBtn && range) {
+    playBtn.addEventListener('click', () => {
+      if (playTimer) { clearInterval(playTimer); playTimer = null; playBtn.innerHTML = '<i class="fa-solid fa-play"></i>'; return; }
+      playBtn.innerHTML = '<i class="fa-solid fa-pause"></i>';
+      playTimer = setInterval(() => { const max = Number(range.max || 0); let next = Number(range.value || 0) + 1; if (next > max) next = 0; range.value = String(next); renderBucket(next); }, 1200);
+    });
+  }
+  const toggleBtn = document.getElementById('mapPageFullscreenToggle'); const exitBtn = document.getElementById('mapPageExitFullscreen');
+  if (toggleBtn) toggleBtn.addEventListener('click', () => toggleFullscreen('mapPageCard', map));
+  if (exitBtn) exitBtn.addEventListener('click', () => toggleFullscreen('mapPageCard', map));
+  const basemapSelect = document.getElementById('basemapSelect');
+  if (basemapSelect) basemapSelect.addEventListener('change', function () { Object.values(baseLayers).forEach(l => { if (map.hasLayer(l)) map.removeLayer(l); }); baseLayers[this.value || 'osm'].addTo(map); });
+})();
+</script>
+{% endblock %}

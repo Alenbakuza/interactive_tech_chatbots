@@ -1,0 +1,19 @@
+{% extends "dashboard/layout.html" %}
+{% block title %}Unexpected error · Disaster Bot Command Center{% endblock %}
+
+{% block content %}
+<div class="text-center py-5">
+  <h1 class="display-4 fw-semibold mb-3">Something went wrong</h1>
+  <p class="lead mb-4">An unexpected error occurred while processing your request.</p>
+  <p class="text-muted mb-4">
+    Our team has been notified via the application logs. You can try again,
+    or return to the main dashboard.
+  </p>
+  <a href="{{ url_for('dashboard.overview') }}" class="btn btn-primary me-2">
+    <i class="fa-solid fa-gauge-high me-1"></i>Back to dashboard
+  </a>
+  <button class="btn btn-outline-secondary" type="button" onclick="location.reload();">
+    <i class="fa-solid fa-rotate-right me-1"></i>Reload page
+  </button>
+</div>
+{% endblock %}

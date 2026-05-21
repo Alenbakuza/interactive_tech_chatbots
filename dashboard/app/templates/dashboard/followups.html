@@ -1,0 +1,131 @@
+{% extends "dashboard/layout.html" %}
+{% block title %}Follow-ups & SLAs · Operations Dashboard{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <h4 class="mb-0">Follow-ups & SLAs</h4>
+    <small class="text-muted">Monitor follow-up commitments while preserving visibility into what citizens actually reported back.</small>
+  </div>
+  <div class="d-flex align-items-center gap-2 flex-wrap">
+    <div class="small text-muted">Showing <strong>{{ pagination.start_item or 0 }}</strong>–<strong>{{ pagination.end_item or 0 }}</strong> of <strong>{{ pagination.total_items }}</strong></div>
+    <a href="{{ url_for('dashboard.followups_export') }}" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-file-export me-1"></i>Export follow-ups CSV</a>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-3"><div class="card shadow-sm border-0 kpi-card kpi-primary"><div class="card-body"><div class="text-muted small text-uppercase mb-1">Total follow-ups</div><h3 class="mb-0">{{ total or 0 }}</h3></div></div></div>
+  <div class="col-md-3"><div class="card shadow-sm border-0 kpi-card kpi-danger"><div class="card-body"><div class="text-muted small text-uppercase mb-1">Overdue</div><h3 class="mb-0">{{ overdue_count or 0 }}</h3></div></div></div>
+  <div class="col-md-3"><div class="card shadow-sm border-0 kpi-card kpi-success"><div class="card-body"><div class="text-muted small text-uppercase mb-1">Completed / closed</div><h3 class="mb-0">{{ completed_count or 0 }}</h3></div></div></div>
+  <div class="col-md-3"><div class="card shadow-sm border-0 kpi-card kpi-secondary"><div class="card-body"><div class="text-muted small text-uppercase mb-1">Open workload</div><h3 class="mb-0">{{ (total or 0) - (completed_count or 0) }}</h3></div></div></div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-5">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-body">
+        <h6 class="card-title mb-2">SLA performance for closed follow-ups</h6>
+        <small class="text-muted d-block mb-2">{{ sla_total_closed or 0 }} closed follow-ups with due dates and completion timestamps.</small>
+        <div class="d-flex align-items-center mb-2">
+          <div class="display-6 me-2 text-strong">{{ "%.1f"|format(sla_on_time_pct or 0) }}%</div>
+          <div class="small text-muted">closed on or before the due time</div>
+        </div>
+        <canvas id="slaSummaryChart" height="120"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card shadow-sm border-0">
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-sm table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Incident ref</th>
+            <th>Citizen outcome</th>
+            <th>Operational status</th>
+            <th>Due at</th>
+            <th>Contact</th>
+            <th>Created</th>
+            <th class="text-end">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for f in rows %}
+          <tr class="{% if f.is_overdue %}table-danger{% endif %}">
+            <td class="small">
+              {% if f.ref %}
+                <a href="{{ url_for('dashboard.incident_by_ref', ref=f.ref) }}" class="link-secondary text-decoration-none">{{ f.ref }}</a>
+              {% else %}
+                —
+              {% endif %}
+              <div class="small text-muted mt-1">Incident: {{ f.incident_status or 'Unknown' }}</div>
+            </td>
+            <td class="small">
+              <div class="fw-semibold">
+                {{ f.citizen_rating }}
+                {% if (f.status or "")|lower in ["completed","closed"] and f.citizen_rating == "No feedback yet" %}
+                  <div class="text-muted">No citizen rating captured in the database yet.</div>
+                {% endif %}
+              </div>
+              <div class="text-muted">Helped: {{ f.citizen_helped }}</div>
+              <div class="text-muted">Nearby: {{ f.citizen_nearby_supported }}</div>
+              {% if f.citizen_feedback_at %}<div class="text-muted">Captured {{ f.citizen_feedback_at|fmt_dt }}</div>{% endif %}
+            </td>
+            <td class="small">
+              {% set st=(f.status or 'unknown')|lower %}
+              <span class="badge-status {% if st in ['completed','closed'] %}badge-status-closed{% elif st == 'in_progress' %}badge-status-progress{% elif st in ['pending','open','sent','dispatching'] %}badge-status-open{% else %}badge-status-neutral{% endif %}">{{ f.status or 'Unknown' }}</span>
+            </td>
+            <td class="small text-muted">
+              {{ f.due_at|fmt_dt or '—' }}
+              {% if f.is_overdue %}<span class="badge bg-danger ms-1">Overdue</span>{% endif %}
+            </td>
+            <td class="small">
+              {% set num = f.from_number or f.to_number %}
+              {% if num %}
+                <div>{{ num }}</div>
+                <div class="small mt-1">
+                  <a href="tel:{{ num }}" class="me-2 text-decoration-none">Call</a>
+                  <a href="https://wa.me/{{ num|replace('+','') }}" target="_blank" class="text-decoration-none">WhatsApp</a>
+                </div>
+              {% else %}
+                —
+              {% endif %}
+            </td>
+            <td class="small text-muted">{{ f.created_at|fmt_dt or '—' }}</td>
+            <td class="text-end">
+              <form method="post" action="{{ url_for('dashboard.update_followup_status', followup_id=f.id) }}" class="d-flex gap-2 justify-content-end">
+                <select name="status" class="form-select form-select-sm status-select">
+                  <option value="pending" {% if (f.status or '')|lower == 'pending' %}selected{% endif %}>Pending</option>
+                  <option value="sent" {% if (f.status or '')|lower == 'sent' %}selected{% endif %}>Sent</option>
+                  <option value="completed" {% if (f.status or '')|lower in ['completed','closed'] %}selected{% endif %}>Completed</option>
+                  <option value="no_response" {% if (f.status or '')|lower == 'no_response' %}selected{% endif %}>No response</option>
+                  <option value="cancelled" {% if (f.status or '')|lower == 'cancelled' %}selected{% endif %}>Cancelled</option>
+                </select>
+                <button class="btn btn-sm btn-outline-primary">Save</button>
+              </form>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="7" class="text-center text-muted py-4">No follow-ups recorded in the system.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card-footer bg-transparent border-0 pt-0">
+    {% include "dashboard/pagination.html" %}
+  </div>
+</div>
+{% endblock %}
+{% block body_extra %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+(function(){
+  var totalClosed={{ sla_total_closed or 0 }},onTime={{ sla_closed_on_time or 0 }},late={{ sla_closed_late or 0 }};
+  if(totalClosed&&document.getElementById('slaSummaryChart')){
+    new Chart(document.getElementById('slaSummaryChart'),{type:'doughnut',data:{labels:['Closed on time','Closed late'],datasets:[{data:[onTime,late]}]},options:{responsive:true,plugins:{legend:{position:'bottom'}}}});
+  }
+})();
+</script>
+{% endblock %}

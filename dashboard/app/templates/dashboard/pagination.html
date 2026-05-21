@@ -1,0 +1,32 @@
+{% if pagination and pagination.total_pages > 1 %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3">
+  <div class="small text-muted">
+    Showing <strong>{{ pagination.start_item }}</strong>–<strong>{{ pagination.end_item }}</strong>
+    of <strong>{{ pagination.total_items }}</strong>
+  </div>
+  <nav aria-label="Pagination">
+    <ul class="pagination pagination-sm mb-0">
+      <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+        <a class="page-link" href="{% if pagination.has_prev %}{{ url_for(request.endpoint, page=pagination.prev_page, **page_args) }}{% else %}#{% endif %}">Previous</a>
+      </li>
+      {% for item in pagination.pages %}
+        {% if item is none %}
+          <li class="page-item disabled"><span class="page-link">…</span></li>
+        {% else %}
+          <li class="page-item {% if item == pagination.page %}active{% endif %}">
+            <a class="page-link" href="{{ url_for(request.endpoint, page=item, **page_args) }}">{{ item }}</a>
+          </li>
+        {% endif %}
+      {% endfor %}
+      <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+        <a class="page-link" href="{% if pagination.has_next %}{{ url_for(request.endpoint, page=pagination.next_page, **page_args) }}{% else %}#{% endif %}">Next</a>
+      </li>
+    </ul>
+  </nav>
+</div>
+{% elif pagination %}
+<div class="small text-muted mt-3">
+  Showing <strong>{{ pagination.start_item or 0 }}</strong>–<strong>{{ pagination.end_item or 0 }}</strong>
+  of <strong>{{ pagination.total_items }}</strong>
+</div>
+{% endif %}

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Disaster Bot Dashboard">
+  <defs>
+    <linearGradient id="g" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0" stop-color="#0B5ED7"/>
+      <stop offset="1" stop-color="#0A58CA"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#g)"/>
+  <path d="M32 10c8.5 0 15.6 3.2 20 5.6v16.9c0 14.2-8.8 21.7-20 26.2C20.8 54.2 12 46.7 12 32.5V15.6C16.4 13.2 23.5 10 32 10Z" fill="none" stroke="#ffffff" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M32 18v18" stroke="#ffffff" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="32" cy="44" r="3" fill="#ffffff"/>
+</svg>

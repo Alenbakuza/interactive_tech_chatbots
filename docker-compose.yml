@@ -1,0 +1,103 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: municipality-postgres
+    environment:
+      POSTGRES_DB: municipality
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets:
+      - db_password
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    restart: unless-stopped
+    networks:
+      - municipality-net
+
+  bot:
+    build: .
+    working_dir: /code/ethekwini_23
+    container_name: municipality-bot-service
+    entrypoint: ["/usr/local/bin/docker-entrypoint-secrets.sh"]
+    command: ["python", "run.py"]
+    environment:
+      PORT: 3000
+      SP_FOLDER: "disaster_Chatbot"
+    restart: unless-stopped
+    depends_on:
+      - db
+    networks:
+      - municipality-net
+    env_file:
+      - .env
+    secrets:
+      - db_password
+      - verify_token
+      - whatsapp_token
+      - app_secret
+      - sp_client_secret
+      - flask_secret_key
+
+  dashboard:
+    build: .
+    working_dir: /code/dashboard
+    container_name: municipality-dashboard-service
+    entrypoint: ["/usr/local/bin/docker-entrypoint-secrets.sh"]
+    command: ["gunicorn", "--workers", "2", "--threads", "4", "--bind", "0.0.0.0:5000", "run:app"]
+    environment:
+      PORT: 5000
+      MEDIA_CACHE_DIR: /code/dashboard/media_cache
+    volumes:
+      - dashboard-logs:/code/logs
+      - dashboard-media-cache:/code/dashboard/media_cache
+    restart: unless-stopped
+    depends_on:
+      - db
+    networks:
+      - municipality-net
+    env_file:
+      - .env
+    secrets:
+      - db_password
+      - flask_secret_key
+      - whatsapp_token
+      - sp_client_secret
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: municipality-nginx
+    depends_on:
+      - bot
+      - dashboard
+    volumes:
+      - ./infra/nginx.conf:/etc/nginx/nginx.conf:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+    ports:
+      - "80:80"
+      - "443:443"
+    restart: unless-stopped
+    networks:
+      - municipality-net
+
+networks:
+  municipality-net:
+    driver: bridge
+
+volumes:
+  pg-data:
+  dashboard-logs:
+  dashboard-media-cache:
+
+secrets:
+  db_password:
+    file: /etc/municipality-chatbot/secrets/db_password
+  flask_secret_key:
+    file: /etc/municipality-chatbot/secrets/flask_secret_key
+  verify_token:
+    file: /etc/municipality-chatbot/secrets/verify_token
+  whatsapp_token:
+    file: /etc/municipality-chatbot/secrets/whatsapp_token
+  app_secret:
+    file: /etc/municipality-chatbot/secrets/app_secret
+  sp_client_secret:
+    file: /etc/municipality-chatbot/secrets/sp_client_secret

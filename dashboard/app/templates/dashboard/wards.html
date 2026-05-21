@@ -1,0 +1,172 @@
+{% extends "dashboard/layout.html" %}
+{% block title %}Ward analytics · Disaster Bot Command Center{% endblock %}
+
+{% block head_extra %}
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h4 class="mb-0">Ward analytics</h4>
+    <small class="text-muted">Compare incident volumes, backlog and time trends across wards.</small>
+  </div>
+</div>
+
+{% include "dashboard/filter_bar.html" %}
+
+<div class="card shadow-sm border-0 mb-3">
+  <div class="card-body py-2">
+    <div class="d-flex flex-wrap align-items-center gap-2 small">
+      <span class="text-uppercase text-muted me-2">Key insights</span>
+      {% if highest_open_rate_ward %}
+        <span class="badge rounded-pill bg-primary-subtle text-primary">Highest open-rate · Ward {{ highest_open_rate_ward }} · {{ (highest_open_rate_pct * 100)|round(1) }}%</span>
+      {% endif %}
+      {% if backlog_ward %}
+        <span class="badge rounded-pill ward-backlog-pill">Biggest backlog · Ward {{ backlog_ward }} · {{ backlog_open_count }} open</span>
+      {% endif %}
+      {% if not highest_open_rate_ward and not backlog_ward %}
+        <span class="text-muted">Not enough ward data yet.</span>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-4"><div class="card shadow-sm border-0 kpi-card kpi-primary"><div class="card-body"><div class="text-muted small text-uppercase mb-1">Wards with incidents</div><h3 class="mb-0">{{ total_wards }}</h3></div></div></div>
+  <div class="col-md-4"><div class="card shadow-sm border-0 kpi-card kpi-secondary"><div class="card-body"><div class="text-muted small text-uppercase mb-1">Total incidents</div><h3 class="mb-0">{{ total_incidents_all }}</h3></div></div></div>
+  <div class="col-md-4"><div class="card shadow-sm border-0 kpi-card kpi-success"><div class="card-body"><div class="text-muted small text-uppercase mb-1">Top ward by volume</div>{% if top_ward %}<div class="d-flex justify-content-between align-items-end"><h3 class="mb-0">Ward {{ top_ward }}</h3><div class="text-end"><div class="small text-muted">Incidents</div><div class="fw-semibold">{{ top_ward_count }}</div></div></div>{% else %}<h3 class="mb-0">—</h3>{% endif %}</div></div></div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-7"><div class="card shadow-sm border-0 h-100"><div class="card-body"><h6 class="card-title mb-2">Top wards by number of incidents</h6><small class="text-muted d-block mb-2">Top 12 wards by incident count.</small><canvas id="wardsBarChart" height="140"></canvas></div></div></div>
+  <div class="col-lg-5"><div class="card shadow-sm border-0 h-100"><div class="card-body"><h6 class="card-title mb-2">Open vs in progress vs closed</h6><small class="text-muted d-block mb-2">Operational status mix for the top 12 wards.</small><canvas id="wardsStackedChart" height="140"></canvas></div></div></div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-5">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <div>
+            <h6 class="card-title mb-1">Ward spotlight</h6>
+            <small class="text-muted d-block">Drill into a single ward&rsquo;s incident profile.</small>
+          </div>
+          <div class="ms-2">
+            <select id="wardSpotlightSelect" class="form-select form-select-sm">
+              <option value="">Select ward…</option>
+              {% for w in wards %}<option value="{{ w.ward }}">{{ w.ward }}</option>{% endfor %}
+            </select>
+          </div>
+        </div>
+        <dl class="row small mb-0" id="wardSpotlightStats">
+          <dt class="col-7 text-muted">Total incidents</dt><dd class="col-5 mb-1 text-end" data-field="total">—</dd>
+          <dt class="col-7 text-muted">Open</dt><dd class="col-5 mb-1 text-end" data-field="open">—</dd>
+          <dt class="col-7 text-muted">In progress</dt><dd class="col-5 mb-1 text-end" data-field="in_progress">—</dd>
+          <dt class="col-7 text-muted">Closed</dt><dd class="col-5 mb-1 text-end" data-field="closed">—</dd>
+          <dt class="col-7 text-muted">Open rate</dt><dd class="col-5 mb-1 text-end" data-field="open_rate">—</dd>
+          <dt class="col-7 text-muted">Share of all incidents</dt><dd class="col-5 mb-0 text-end" data-field="share">—</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <div>
+            <h6 class="card-title mb-1">Incidents over time</h6>
+            <small class="text-muted d-block">Daily incidents for the selected ward in the current filtered dataset.</small>
+          </div>
+          <div class="ms-2"><span class="badge bg-dark text-white small" id="wardTimeseriesLabel">Ward</span></div>
+        </div>
+        <canvas id="wardTimeseriesChart" height="140"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card shadow-sm border-0">
+  <div class="card-body">
+    <h6 class="card-title mb-2">All wards</h6>
+    <div class="table-responsive">
+      <table class="table table-sm table-hover align-middle mb-0">
+        <thead><tr><th>Ward</th><th>Total incidents</th><th>Open</th><th>In progress</th><th>Closed</th><th>Open %</th></tr></thead>
+        <tbody>
+          {% for w in wards %}
+            {% set total = w.total_incidents or 0 %}
+            {% set open_c = w.open_incidents or 0 %}
+            {% set in_progress_c = w.in_progress_incidents or 0 %}
+            {% set closed_c = w.closed_incidents or 0 %}
+            {% set pct = (open_c * 100 / total) if total else 0 %}
+            <tr>
+              <td class="small">{% if w.ward == 'Unspecified' %}<span class="text-muted">Unspecified</span>{% else %}<a href="{{ url_for('dashboard.incidents', ward=w.ward) }}" class="link-secondary text-decoration-none">Ward {{ w.ward }}</a>{% endif %}</td>
+              <td class="small">{{ total }}</td>
+              <td class="small">{{ open_c }}</td>
+              <td class="small">{{ in_progress_c }}</td>
+              <td class="small">{{ closed_c }}</td>
+              <td class="small">{{ "%.1f"|format(pct) }}%</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="6" class="text-center text-muted py-4">No incidents recorded yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block body_extra %}
+<script>
+(function () {
+  const wardRows = {{ wards | tojson }};
+  const chartLabels = {{ chart_wards | tojson }};
+  const chartTotals = {{ chart_totals | tojson }};
+  const chartOpen = {{ chart_open | tojson }};
+  const chartClosed = {{ chart_closed | tojson }};
+  const chartInProgress = {{ chart_in_progress | default([], true) | tojson }};
+  const wardDaily = {{ ward_daily | tojson }};
+  const defaultWard = {{ default_ward_for_timeseries | tojson }};
+
+  if (Array.isArray(chartLabels) && chartLabels.length && typeof Chart !== "undefined") {
+    const barEl = document.getElementById("wardsBarChart");
+    if (barEl) {
+      new Chart(barEl, {type:"bar",data:{labels:chartLabels,datasets:[{label:"Incidents",data:chartTotals}]},options:{responsive:true,plugins:{legend:{display:false}},scales:{x:{title:{display:true,text:"Ward"}},y:{beginAtZero:true,title:{display:true,text:"Incidents"}}}}});
+    }
+    const stackedEl = document.getElementById("wardsStackedChart");
+    if (stackedEl) {
+      new Chart(stackedEl, {type:"bar",data:{labels:chartLabels,datasets:[{label:"Open",data:chartOpen},{label:"In progress",data:chartInProgress},{label:"Closed",data:chartClosed}]},options:{responsive:true,scales:{x:{stacked:true,title:{display:true,text:"Ward"}},y:{stacked:true,beginAtZero:true,title:{display:true,text:"Incidents"}}}}});
+    }
+  }
+
+  const selectEl = document.getElementById("wardSpotlightSelect");
+  const statsEl = document.getElementById("wardSpotlightStats");
+  const tsCanvas = document.getElementById("wardTimeseriesChart");
+  const tsLabelEl = document.getElementById("wardTimeseriesLabel");
+  let tsChart = null;
+  if (!selectEl || !statsEl) return;
+  function formatPct(value) { return isFinite(value) ? value.toFixed(1) + "%" : "—"; }
+  function setField(key, value) { const el = statsEl.querySelector('dd[data-field="' + key + '"]'); if (el) el.textContent = value; }
+  const totalAllIncidents = wardRows.reduce((acc, row) => acc + (row.total_incidents || 0), 0) || 0;
+  function updateSpotlight(wardName) {
+    if (!wardName) { ["total","open","in_progress","closed","open_rate","share"].forEach(k => setField(k, "—")); if (tsLabelEl) tsLabelEl.textContent = "Ward"; if (tsChart) { tsChart.destroy(); tsChart = null; } return; }
+    const row = wardRows.find(r => String(r.ward) === String(wardName));
+    if (!row) return;
+    const total = row.total_incidents || 0;
+    const open = row.open_incidents || 0;
+    const inProgress = row.in_progress_incidents || 0;
+    const closed = row.closed_incidents || 0;
+    setField("total", total); setField("open", open); setField("in_progress", inProgress); setField("closed", closed); setField("open_rate", formatPct(total ? (open * 100.0 / total) : NaN)); setField("share", formatPct(totalAllIncidents ? (total * 100.0 / totalAllIncidents) : NaN));
+    if (!tsCanvas || typeof Chart === "undefined") return;
+    const series = (wardDaily || []).filter(d => String(d.ward) === String(wardName)).sort((a,b) => a.day < b.day ? -1 : a.day > b.day ? 1 : 0);
+    const labels = series.map(d => d.day); const values = series.map(d => d.count || 0);
+    if (tsLabelEl) tsLabelEl.textContent = "Ward " + wardName;
+    if (tsChart) tsChart.destroy();
+    tsChart = new Chart(tsCanvas.getContext("2d"), {type:"line",data:{labels:labels,datasets:[{label:"Incidents per day",data:values,tension:0.25}]},options:{responsive:true,plugins:{legend:{display:false}},scales:{x:{title:{display:true,text:"Date"}},y:{beginAtZero:true,title:{display:true,text:"Incidents"}}}}});
+  }
+  selectEl.addEventListener("change", function () { updateSpotlight(this.value || null); });
+  if (defaultWard) { selectEl.value = String(defaultWard); updateSpotlight(defaultWard); }
+})();
+</script>
+{% endblock %}

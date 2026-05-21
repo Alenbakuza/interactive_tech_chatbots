@@ -1,0 +1,336 @@
+{% extends "dashboard/layout.html" %}
+{% block title %}SQL Explorer · Operations Dashboard{% endblock %}
+
+{% block head_extra %}
+  <style>
+    
+    .sql-table-wrapper {
+      position: relative;
+      height: 260px;
+      overflow-x: auto;
+      overflow-y: auto;
+      width: 100%;
+      max-width: 100%;
+      display: block;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .sql-table-wrapper table {
+      
+      width: max-content;
+      min-width: 100%;
+      table-layout: auto;
+    }
+
+    
+    .sql-fullscreen {
+      position: fixed !important;
+      inset: 0;
+      z-index: 1040;
+      margin: 0 !important;
+      border-radius: 0 !important;
+    }
+
+    .sql-fullscreen .card-body {
+      border-radius: 0 !important;
+    }
+
+    .sql-fullscreen .sql-table-wrapper {
+      height: calc(100vh - 4rem) !important;
+    }
+
+    
+    .sql-layout-row {
+      align-items: flex-start;
+    }
+
+    @media (min-width: 992px) {
+      .sql-layout-row {
+        flex-wrap: nowrap;
+      }
+
+      .sql-sidebar-col {
+        flex: 0 0 320px;
+        max-width: 320px;
+        width: 320px;
+      }
+
+      .sql-main-col {
+        flex: 1 1 0;
+        max-width: calc(100% - 320px);
+        width: auto;
+      }
+    }
+
+    @media (max-width: 991.98px) {
+      .sql-sidebar-col,
+      .sql-main-col {
+        flex: 0 0 100%;
+        max-width: 100%;
+        width: 100%;
+      }
+    }
+  </style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h4 class="mb-0">SQL Explorer</h4>
+    <small class="text-muted">
+      Browse tables or run read-only SQL queries against the WhatsApp bot database.
+    </small>
+  </div>
+</div>
+
+<div class="row g-3 sql-layout-row">
+  <div class="col-lg-3 sql-sidebar-col">
+    <div class="card shadow-sm border-0 mb-3">
+      <div class="card-body">
+        <h6 class="card-title mb-2">Tables</h6>
+        <div class="small text-muted mb-2">
+          Quick preview of core tables. Click a table to inspect the latest rows.
+        </div>
+        <div class="list-group list-group-flush small">
+          {% for t in tables %}
+            <a href="{{ url_for('dashboard.sql_explorer', table=t) }}"
+               class="list-group-item list-group-item-action d-flex justify-content-between align-items-center {% if t == selected_table %}active{% endif %}">
+              <span>{{ t }}</span>
+            </a>
+          {% else %}
+            <div class="text-muted small">No tables found.</div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    {% if views %}
+      <div class="card shadow-sm border-0 mb-3">
+        <div class="card-body">
+          <h6 class="card-title mb-2">Views</h6>
+          <ul class="list-unstyled small mb-0">
+            {% for v in views %}
+              <li>{{ v }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+    {% endif %}
+
+    <div class="card shadow-sm border-0">
+      <div class="card-body small text-muted">
+        <strong>Safety:</strong> only <code>SELECT</code> queries are allowed.
+        Updates or schema changes are blocked at the server. Sensitive columns such as passwords, tokens and secrets are automatically redacted.
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-9 sql-main-col">
+    <div class="card shadow-sm border-0 mb-3">
+      <div class="card-body">
+        <form method="post">
+          <div class="mb-2">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <label class="form-label small mb-0" for="query">SQL query</label>
+              <button type="button" class="btn btn-outline-secondary btn-sm" id="copy-sql-btn">
+                <i class="fa-regular fa-clipboard me-1"></i>Copy SQL
+              </button>
+            </div>
+            <textarea id="query" name="query" rows="6"
+                      class="form-control form-control-sm sql-editor"
+                      spellcheck="false">{{ query }}</textarea>
+            <div class="form-text small">
+              Examples:
+              <code>SELECT * FROM incidents LIMIT 50;</code>,
+              <code>SELECT status, COUNT(*) FROM incidents GROUP BY status;</code>
+            </div>
+          </div>
+          <div class="text-end">
+            <button class="btn btn-sm btn-primary" type="submit">
+              <i class="fa-solid fa-play me-1"></i>Run query
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    {% if error %}
+      <div class="alert alert-danger small">
+        <strong>Error:</strong> {{ error }}
+      </div>
+    {% endif %}
+
+    {% if preview_rows %}
+      <div class="card shadow-sm border-0 mb-3" id="sqlPreviewCard">
+        <div class="card-body position-relative">
+          <button type="button"
+                  id="sqlPreviewExitFullscreen"
+                  class="btn btn-sm btn-dark position-absolute end-0 top-0 m-2 d-none">
+            <i class="fa-solid fa-compress me-1"></i> Exit full screen
+          </button>
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <div>
+              <h6 class="card-title mb-0">Table preview · {{ selected_table }}</h6>
+              <small class="text-muted">First {{ preview_rows|length }} rows (limited to 50).</small>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+              <button type="button"
+                      id="sqlPreviewFullscreenToggle"
+                      class="btn btn-sm btn-outline-secondary">
+                <i class="fa-solid fa-expand me-1"></i> Full screen
+              </button>
+            </div>
+          </div>
+          <div class="small sql-table-wrapper">
+            <table class="table table-hover table-sm mb-0">
+              <thead>
+                <tr>
+                  {% for col in preview_rows[0].keys() %}
+                    <th scope="col">{{ col }}</th>
+                  {% endfor %}
+                </tr>
+              </thead>
+              <tbody>
+                {% for row in preview_rows %}
+                  <tr>
+                    {% for col, val in row.items() %}
+                      <td>{{ val }}</td>
+                    {% endfor %}
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    {% endif %}
+
+    {% if result_rows is not none %}
+      <div class="card shadow-sm border-0" id="sqlResultCard">
+        <div class="card-body position-relative">
+          <button type="button"
+                  id="sqlResultExitFullscreen"
+                  class="btn btn-sm btn-dark position-absolute end-0 top-0 m-2 d-none">
+            <i class="fa-solid fa-compress me-1"></i> Exit full screen
+          </button>
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <div>
+              <h6 class="card-title mb-0">Query results</h6>
+              <small class="text-muted">
+                {{ result_rows|length }} row{{ result_rows|length != 1 and "s" or "" }} returned.
+              </small>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+              <button type="button"
+                      id="sqlResultFullscreenToggle"
+                      class="btn btn-sm btn-outline-secondary">
+                <i class="fa-solid fa-expand me-1"></i> Full screen
+              </button>
+            </div>
+          </div>
+          <div class="small sql-table-wrapper">
+            {% if result_rows %}
+              <table class="table table-hover table-sm mb-0">
+                <thead>
+                  <tr>
+                    {% for col in result_rows[0].keys() %}
+                      <th scope="col">{{ col }}</th>
+                    {% endfor %}
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for row in result_rows %}
+                    <tr>
+                      {% for col, val in row.items() %}
+                        <td>{{ val }}</td>
+                      {% endfor %}
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            {% else %}
+              <div class="text-muted small py-3">
+                No rows returned for this query.
+              </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+
+{% block body_extra %}
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    var copyBtn = document.getElementById("copy-sql-btn");
+    var textarea = document.getElementById("query");
+    if (copyBtn && textarea && navigator.clipboard) {
+      copyBtn.addEventListener("click", function () {
+        var sqlText = textarea.value || "";
+        navigator.clipboard.writeText(sqlText).then(function () {
+          var originalHtml = copyBtn.innerHTML;
+          copyBtn.innerHTML = '<i class="fa-regular fa-clipboard-check me-1"></i>Copied';
+          copyBtn.disabled = true;
+          setTimeout(function () {
+            copyBtn.innerHTML = originalHtml;
+            copyBtn.disabled = false;
+          }, 1400);
+        }).catch(function () {
+          
+        });
+      });
+    }
+
+    var fsToggle = document.getElementById("sqlResultFullscreenToggle");
+    var fsExit = document.getElementById("sqlResultExitFullscreen");
+    var fsCard = document.getElementById("sqlResultCard");
+
+    function setSqlFullscreen(card, toggleBtn, exitBtn, isFull) {
+      if (!card) return;
+      card.classList.toggle("sql-fullscreen", isFull);
+      document.body.classList.toggle("overflow-hidden", isFull);
+
+      if (toggleBtn) {
+        toggleBtn.classList.toggle("d-none", isFull);
+      }
+      if (exitBtn) {
+        exitBtn.classList.toggle("d-none", !isFull);
+      }
+    }
+
+
+    if (fsToggle && fsCard) {
+      fsToggle.addEventListener("click", function () {
+        var isNowFull = !fsCard.classList.contains("sql-fullscreen");
+        setSqlFullscreen(fsCard, fsToggle, fsExit, isNowFull);
+      });
+    }
+
+    if (fsExit && fsCard) {
+      fsExit.addEventListener("click", function () {
+        setSqlFullscreen(fsCard, fsToggle, fsExit, false);
+      });
+    }
+
+    var pvToggle = document.getElementById("sqlPreviewFullscreenToggle");
+    var pvExit = document.getElementById("sqlPreviewExitFullscreen");
+    var pvCard = document.getElementById("sqlPreviewCard");
+
+    if (pvToggle && pvCard) {
+      pvToggle.addEventListener("click", function () {
+        var isNowFull = !pvCard.classList.contains("sql-fullscreen");
+        setSqlFullscreen(pvCard, pvToggle, pvExit, isNowFull);
+      });
+    }
+
+    if (pvExit && pvCard) {
+      pvExit.addEventListener("click", function () {
+        setSqlFullscreen(pvCard, pvToggle, pvExit, false);
+      });
+    }
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,31 @@
+{% extends "dashboard/layout.html" %}
+{% block title %}Citizen feedback · Operations Dashboard{% endblock %}
+{% block head_extra %}<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <h4 class="mb-0">Citizen feedback</h4>
+    <small class="text-muted">Satisfaction and follow-up outcomes captured from incident feedback.</small>
+  </div>
+</div>
+{% include "dashboard/filter_bar.html" %}
+<div class="row g-3 mb-4">
+  <div class="col-md-4"><div class="card shadow-sm border-0"><div class="card-body"><div class="small text-muted text-uppercase mb-1">Total feedback records</div><h3 class="mb-0">{{ total_feedback }}</h3></div></div></div>
+  <div class="col-md-4"><div class="card shadow-sm border-0"><div class="card-body"><div class="small text-muted text-uppercase mb-1">Average households supported</div><h3 class="mb-0">{{ '%.1f'|format(avg_households_supported) }}</h3><small class="text-muted">Outliers above {{ household_cap }} excluded</small></div></div></div>
+  <div class="col-md-4"><div class="card shadow-sm border-0"><div class="card-body"><div class="small text-muted text-uppercase mb-1">Excluded outliers</div><h3 class="mb-0">{{ excluded_outliers }}</h3></div></div></div>
+</div>
+<div class="row g-3 mb-4">
+  <div class="col-md-6"><div class="card shadow-sm border-0"><div class="card-body"><h6 class="card-title mb-2">Ratings distribution</h6><canvas id="ratingsChart" height="140"></canvas></div></div></div>
+  <div class="col-md-6"><div class="card shadow-sm border-0"><div class="card-body"><h6 class="card-title mb-2">&quot;Helped?&quot; responses</h6><canvas id="helpedChart" height="140"></canvas></div></div></div>
+</div>
+<div class="card shadow-sm border-0">
+  <div class="card-body">
+    <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+      <h6 class="card-title mb-0">Latest feedback records</h6>
+      <small class="text-muted">Showing the most recent {{ rows|length }} rows. Metrics above use the full filtered dataset.</small>
+    </div>
+    <div class="table-responsive"><table class="table table-sm table-hover align-middle mb-0"><thead><tr><th>Incident ref</th><th>Rating</th><th>Helped?</th><th>Nearby supported</th><th>Households supported</th><th>Submitted at</th></tr></thead><tbody>{% for fb in rows %}<tr><td class="small">{% if fb.ref %}<a href="{{ url_for('dashboard.incident_by_ref', ref=fb.ref) }}" class="link-secondary text-decoration-none">{{ fb.ref }}</a>{% else %}—{% endif %}</td><td class="small">{{ fb.rating }}</td><td class="small">{{ fb.helped }}</td><td class="small">{{ fb.nearby_supported }}</td><td class="small">{{ fb.household_supported_count if fb.household_supported_count is not none else '—' }}</td><td class="small text-muted">{{ fb.created_at|fmt_dt or '—' }}</td></tr>{% else %}<tr><td colspan="6" class="text-center text-muted py-4">No citizen feedback has been recorded yet.</td></tr>{% endfor %}</tbody></table></div>
+  </div>
+</div>
+{% endblock %}
+{% block body_extra %}<script>(function(){var ratings={{ ratings|tojson }},helped={{ helped_counts|tojson }};function drawDoughnut(id,labels,values){var el=document.getElementById(id);if(!el||!labels.length)return;new Chart(el,{type:'doughnut',data:{labels:labels,datasets:[{data:values}]},options:{responsive:true,plugins:{legend:{position:'bottom'}}}});}drawDoughnut('ratingsChart',(ratings||[]).map(function(r){return r.rating;}),(ratings||[]).map(function(r){return r.count;}));var helpedLabels=Object.keys(helped||{}),helpedValues=helpedLabels.map(function(k){return helped[k];});drawDoughnut('helpedChart',helpedLabels,helpedValues);})();</script>{% endblock %}
